@@ -25,7 +25,7 @@ func runUser(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	client := api.NewClient(cfg.BaseURL, cfg.APIKey)
+	client := newClient(cfg)
 
 	user, err := client.GetUser()
 	if err != nil {

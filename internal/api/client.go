@@ -3,22 +3,37 @@ package api
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 	"time"
 )
 
 // HTTPTransport can be set to override the default transport (used for testing)
 var HTTPTransport http.RoundTripper
 
+// maxRateLimitRetries caps how many times one request is sent again after a 429
+const maxRateLimitRetries = 3
+
+// sleep waits between rate-limited attempts (replaced in tests)
+var sleep = time.Sleep
+
 // Client represents the API client
 type Client struct {
 	BaseURL    string
 	APIKey     string
 	HTTPClient *http.Client
+
+	// RateLimited is called when the API throttles a request with a 429. If it
+	// returns true, the client waits for the Retry-After delay and sends the
+	// request again. If it is nil or returns false, the request fails with an
+	// APIError that carries the delay. A throttled request was not processed,
+	// so it is safe to send any request again, writes included.
+	RateLimited func(wait time.Duration) bool
 }
 
 // NewClient creates a new API client
@@ -118,14 +133,33 @@ func withQuery(path string, params url.Values, page int) string {
 	return path + "?" + params.Encode()
 }
 
-// do performs an HTTP request with authentication
+// do performs an HTTP request with authentication, retrying it after a 429
+// when RateLimited allows it
 func (c *Client) do(method, path string, body any, result any) error {
-	var bodyReader io.Reader
+	var jsonData []byte
 	if body != nil {
-		jsonData, err := json.Marshal(body)
-		if err != nil {
+		var err error
+		if jsonData, err = json.Marshal(body); err != nil {
 			return err
 		}
+	}
+
+	for retries := 0; ; retries++ {
+		err := c.send(method, path, jsonData, result)
+
+		var apiErr *APIError
+		if !errors.As(err, &apiErr) || apiErr.StatusCode != http.StatusTooManyRequests ||
+			retries >= maxRateLimitRetries || c.RateLimited == nil || !c.RateLimited(apiErr.RetryAfter) {
+			return err
+		}
+		sleep(apiErr.RetryAfter)
+	}
+}
+
+// send performs a single HTTP request and decodes its response into result
+func (c *Client) send(method, path string, jsonData []byte, result any) error {
+	var bodyReader io.Reader
+	if jsonData != nil {
 		bodyReader = bytes.NewReader(jsonData)
 	}
 
@@ -156,11 +190,17 @@ func (c *Client) do(method, path string, body any, result any) error {
 
 // handleErrorResponse parses error response from the API
 func (c *Client) handleErrorResponse(resp *http.Response) error {
+	var retryAfter time.Duration
+	if resp.StatusCode == http.StatusTooManyRequests {
+		retryAfter = parseRetryAfter(resp.Header.Get("Retry-After"))
+	}
+
 	var errResp ErrorResponse
 	if err := json.NewDecoder(resp.Body).Decode(&errResp); err != nil {
 		return &APIError{
 			StatusCode: resp.StatusCode,
 			Errors:     []string{fmt.Sprintf("HTTP %d: %s", resp.StatusCode, resp.Status)},
+			RetryAfter: retryAfter,
 		}
 	}
 
@@ -172,5 +212,19 @@ func (c *Client) handleErrorResponse(resp *http.Response) error {
 	return &APIError{
 		StatusCode: resp.StatusCode,
 		Errors:     messages,
+		RetryAfter: retryAfter,
 	}
+}
+
+// parseRetryAfter reads a Retry-After header, given either in seconds or as an
+// HTTP date. A missing or invalid header falls back to the API's one-minute
+// rate limit window.
+func parseRetryAfter(value string) time.Duration {
+	if seconds, err := strconv.Atoi(strings.TrimSpace(value)); err == nil {
+		return max(time.Duration(seconds)*time.Second, 0)
+	}
+	if at, err := http.ParseTime(value); err == nil {
+		return max(time.Until(at).Round(time.Second), 0)
+	}
+	return defaultRetryAfter
 }

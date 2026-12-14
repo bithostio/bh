@@ -48,7 +48,7 @@ func runSSHKeysAdd(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	client := api.NewClient(cfg.BaseURL, cfg.APIKey)
+	client := newClient(cfg)
 
 	label := keyLabel
 	if label == "" {

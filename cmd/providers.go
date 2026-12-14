@@ -3,7 +3,6 @@ package cmd
 import (
 	"fmt"
 
-	"github.com/bithostio/bh/internal/api"
 	"github.com/bithostio/bh/internal/cli"
 	"github.com/bithostio/bh/internal/config"
 	"github.com/spf13/cobra"
@@ -25,7 +24,7 @@ func runProviders(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	client := api.NewClient(cfg.BaseURL, cfg.APIKey)
+	client := newClient(cfg)
 
 	resp, err := client.ListProviders(0)
 	if err != nil {

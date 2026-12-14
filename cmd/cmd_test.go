@@ -69,6 +69,32 @@ func TestProvidersCommand(t *testing.T) {
 		assert.True(t, strings.HasPrefix(capturedReq.Header.Get("Authorization"), "Bearer "))
 	})
 
+	t.Run("retries after a rate limit", func(t *testing.T) {
+		attempts := 0
+		api.HTTPTransport = &mockRoundTripper{
+			handler: func(req *http.Request) (*http.Response, error) {
+				attempts++
+				if attempts == 1 {
+					resp := jsonResponse(429, api.ErrorResponse{
+						Errors: []api.ErrorDetail{{Message: "Too many requests, retry later", Code: "rate_limited"}},
+					})
+					resp.Header.Set("Retry-After", "0")
+					return resp, nil
+				}
+				return jsonResponse(200, api.ProvidersResponse{
+					Providers: []api.Provider{{ID: 1, Name: "Hetzner", Slug: "hetzner"}},
+					Meta:      &api.Meta{Pagination: api.Pagination{Page: 1}},
+				}), nil
+			},
+		}
+		defer func() { api.HTTPTransport = nil }()
+
+		output, err := executeCommand("providers")
+		assert.Nil(t, err)
+		assert.Equal(t, 2, attempts)
+		assert.True(t, strings.Contains(output, "hetzner"))
+	})
+
 	t.Run("handles empty response", func(t *testing.T) {
 		api.HTTPTransport = &mockRoundTripper{
 			handler: func(req *http.Request) (*http.Response, error) {

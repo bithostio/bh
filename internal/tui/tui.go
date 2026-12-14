@@ -51,6 +51,9 @@ type Model struct {
 	deleting  bool
 	quitting  bool
 	needsAuth bool
+
+	// throttledUntil pauses auto-refresh after the API rate limits us
+	throttledUntil time.Time
 }
 
 // Message types
@@ -287,8 +290,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.status = ""
 		}
 
-		// Auto-refresh dashboard data when on dashboard view
-		if m.view == viewDashboard && !m.modal.active && !m.needsAuth {
+		// Auto-refresh dashboard data when on dashboard view, unless the API
+		// asked us to back off
+		throttled := time.Now().Before(m.throttledUntil)
+		if m.view == viewDashboard && !m.modal.active && !m.needsAuth && !throttled {
 			cmds = append(cmds, m.fetchServers(), m.fetchUser())
 		}
 		cmds = append(cmds, tickCmd())
@@ -357,6 +362,11 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.err = msg.err
 		m.deleting = false
 		m.status = ""
+
+		// Stop auto-refresh until the rate limit window resets
+		if wait, ok := api.RetryAfter(msg.err); ok {
+			m.throttledUntil = time.Now().Add(wait)
+		}
 
 		// Redirect to auth view on 401 from any screen
 		if api.IsAuthError(msg.err) && m.view != viewAuth {

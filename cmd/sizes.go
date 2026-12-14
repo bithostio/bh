@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"strconv"
 
-	"github.com/bithostio/bh/internal/api"
 	"github.com/bithostio/bh/internal/config"
 	"github.com/bithostio/bh/internal/cli"
 	"github.com/spf13/cobra"
@@ -37,7 +36,7 @@ func runSizes(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	client := api.NewClient(cfg.BaseURL, cfg.APIKey)
+	client := newClient(cfg)
 
 	resp, err := client.ListSizes(sizesRegionID, sizesProvider, sizesPage)
 	if err != nil {

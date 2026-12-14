@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gsamokovarov/assert"
 )
@@ -302,6 +303,133 @@ func TestAPIErrors(t *testing.T) {
 			assert.True(t, strings.Contains(apiErr.Error(), tt.expectedSubstr))
 		})
 	}
+}
+
+func TestRateLimiting(t *testing.T) {
+	var slept []time.Duration
+	sleep = func(d time.Duration) { slept = append(slept, d) }
+	t.Cleanup(func() { sleep = time.Sleep })
+
+	rateLimited := func(retryAfter string) *http.Response {
+		resp := jsonResponse(429, ErrorResponse{
+			Errors: []ErrorDetail{{Message: "Too many requests, retry later", Code: "rate_limited"}},
+		})
+		if retryAfter != "" {
+			resp.Header.Set("Retry-After", retryAfter)
+		}
+		return resp
+	}
+
+	t.Run("reads Retry-After in seconds", func(t *testing.T) {
+		client := newMockClient(func(req *http.Request) (*http.Response, error) {
+			return rateLimited("60"), nil
+		})
+
+		_, err := client.ListServers(0)
+		wait, ok := RetryAfter(err)
+		assert.True(t, ok)
+		assert.Equal(t, 60*time.Second, wait)
+		assert.Equal(t, "Rate limit exceeded. Try again in 60 seconds.", err.Error())
+	})
+
+	t.Run("reads Retry-After as an HTTP date", func(t *testing.T) {
+		client := newMockClient(func(req *http.Request) (*http.Response, error) {
+			return rateLimited(time.Now().Add(30 * time.Second).UTC().Format(http.TimeFormat)), nil
+		})
+
+		_, err := client.ListServers(0)
+		wait, ok := RetryAfter(err)
+		assert.True(t, ok)
+		assert.True(t, wait > 25*time.Second && wait <= 30*time.Second)
+	})
+
+	t.Run("defaults to a minute without Retry-After", func(t *testing.T) {
+		client := newMockClient(func(req *http.Request) (*http.Response, error) {
+			return rateLimited(""), nil
+		})
+
+		_, err := client.ListServers(0)
+		wait, _ := RetryAfter(err)
+		assert.Equal(t, time.Minute, wait)
+	})
+
+	t.Run("fails without a RateLimited handler", func(t *testing.T) {
+		slept = nil
+		attempts := 0
+		client := newMockClient(func(req *http.Request) (*http.Response, error) {
+			attempts++
+			return rateLimited("60"), nil
+		})
+
+		_, err := client.ListServers(0)
+		assert.NotNil(t, err)
+		assert.Equal(t, 1, attempts)
+		assert.Len(t, 0, slept)
+	})
+
+	t.Run("fails when RateLimited declines", func(t *testing.T) {
+		slept = nil
+		attempts := 0
+		client := newMockClient(func(req *http.Request) (*http.Response, error) {
+			attempts++
+			return rateLimited("60"), nil
+		})
+		client.RateLimited = func(time.Duration) bool { return false }
+
+		_, err := client.ListServers(0)
+		assert.NotNil(t, err)
+		assert.Equal(t, 1, attempts)
+		assert.Len(t, 0, slept)
+	})
+
+	t.Run("waits and sends the request again", func(t *testing.T) {
+		slept = nil
+		var bodies []string
+		client := newMockClient(func(req *http.Request) (*http.Response, error) {
+			body, _ := io.ReadAll(req.Body)
+			bodies = append(bodies, string(body))
+			if len(bodies) == 1 {
+				return rateLimited("60"), nil
+			}
+			return jsonResponse(200, KeyResponse{Key: SSHKey{ID: 7, Label: "laptop"}}), nil
+		})
+
+		var notified []time.Duration
+		client.RateLimited = func(wait time.Duration) bool {
+			notified = append(notified, wait)
+			return true
+		}
+
+		key, err := client.CreateSSHKey(&CreateSSHKeyRequest{Label: "laptop", Key: "ssh-ed25519 AAAA"})
+		assert.Nil(t, err)
+		assert.Equal(t, 7, key.ID)
+		assert.Equal(t, []time.Duration{60 * time.Second}, notified)
+		assert.Equal(t, []time.Duration{60 * time.Second}, slept)
+		assert.Len(t, 2, bodies)
+		assert.Equal(t, bodies[0], bodies[1])
+	})
+
+	t.Run("gives up after the retry limit", func(t *testing.T) {
+		slept = nil
+		attempts := 0
+		client := newMockClient(func(req *http.Request) (*http.Response, error) {
+			attempts++
+			return rateLimited("1"), nil
+		})
+		client.RateLimited = func(time.Duration) bool { return true }
+
+		_, err := client.ListServers(0)
+		_, ok := RetryAfter(err)
+		assert.True(t, ok)
+		assert.Equal(t, maxRateLimitRetries+1, attempts)
+		assert.Len(t, maxRateLimitRetries, slept)
+	})
+}
+
+func TestFormatWait(t *testing.T) {
+	assert.Equal(t, "1 second", FormatWait(time.Second))
+	assert.Equal(t, "2 seconds", FormatWait(1500*time.Millisecond))
+	assert.Equal(t, "60 seconds", FormatWait(time.Minute))
 }
 
 func TestRequestHeaders(t *testing.T) {

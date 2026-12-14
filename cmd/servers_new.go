@@ -56,7 +56,7 @@ func runServerNew(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	client := api.NewClient(cfg.BaseURL, cfg.APIKey)
+	client := newClient(cfg)
 
 	if serverName == "" {
 		return fmt.Errorf("--name is required (or run 'bh' for interactive mode)")

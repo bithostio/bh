@@ -161,6 +161,8 @@ Environment variables (optional overrides):
 
 **Low balance** - Top up at [dashboard.bithost.io](https://dashboard.bithost.io)
 
+**"Rate limited by Bithost"** - The API allows 300 requests and 30 changes (create, delete) per minute for each account, and the dashboard counts too. CLI commands wait for the time the API asks and try again (up to 3 times). `bh manage` shows the error and pauses its auto-refresh until the limit resets.
+
 ## Development
 
 ```bash
