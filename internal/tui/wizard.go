@@ -25,30 +25,26 @@ const (
 type wizardModel struct {
 	step   int
 	cursor int
-	offset int // scroll offset for long lists
+	offset int
 	width  int
 	height int
 
-	// Data from API
 	providers []api.Provider
 	regions   []api.Region
 	sizes     []api.Size
 	images    []api.Image
 	sshkeys   []api.SSHKey
 
-	// Selections
 	selectedProvider *api.Provider
 	selectedRegion   *api.Region
 	selectedSize     *api.Size
 	selectedImage    *api.Image
-	selectedKeys     []int // IDs of selected SSH keys
+	selectedKeys     []int
 	backupsEnabled   bool
 	serverName       string
 
-	// Text input for name
 	nameInput textinput.Model
 
-	// State
 	loading   bool
 	completed bool
 }
@@ -104,7 +100,6 @@ func (m wizardModel) SetSSHKeys(keys []api.SSHKey) wizardModel {
 	m.loading = false
 	m.cursor = 0
 	m.offset = 0
-	// Auto-select all keys by default
 	if len(m.selectedKeys) == 0 {
 		for _, k := range keys {
 			m.selectedKeys = append(m.selectedKeys, k.ID)
@@ -135,54 +130,36 @@ func (m wizardModel) prevStep() wizardModel {
 	return m
 }
 
-// visibleLines returns how many list items can be displayed
 func (m wizardModel) visibleLines() int {
-	// Calculate used space:
-	// - Title line: "NEW SERVER  Step X of Y" = 1
-	// - Divider line = 1
-	// - Blank line = 1
-	// - Step title (e.g., "Select Size/Plan:") = 1
-	// - Blank line after title = 1
-	// - Scroll indicator (up) = 1 (if needed)
-	// - Scroll indicator (down) = 1 (if needed)
-	// - Blank lines before help = 2
-	// - Help line = 1
-	// Total fixed overhead: ~8-10 lines
-	const headerLines = 5  // title, divider, blank, step title, blank
-	const footerLines = 3  // blank, blank, help
-	const scrollIndicators = 2 // potential up/down indicators
+	const headerLines = 5
+	const footerLines = 3
+	const scrollIndicators = 2
 
 	reserved := headerLines + footerLines + scrollIndicators
 	available := m.height - reserved
 
-	// Ensure at least 5 items are visible for usability
 	available = max(available, 5)
 
 	return available
 }
 
-// adjustOffset ensures the cursor is visible within the viewport
 func (m wizardModel) adjustOffset() wizardModel {
 	visible := m.visibleLines()
 	listLen := m.getListLen()
 
-	// If list fits on screen, no offset needed
 	if listLen <= visible {
 		m.offset = 0
 		return m
 	}
 
-	// Cursor above viewport
 	if m.cursor < m.offset {
 		m.offset = m.cursor
 	}
 
-	// Cursor below viewport
 	if m.cursor >= m.offset+visible {
 		m.offset = m.cursor - visible + 1
 	}
 
-	// Clamp offset
 	maxOffset := listLen - visible
 	if m.offset > maxOffset {
 		m.offset = maxOffset
@@ -197,7 +174,6 @@ func (m wizardModel) adjustOffset() wizardModel {
 func (m wizardModel) Update(msg tea.KeyMsg, root Model) (wizardModel, tea.Cmd) {
 	var cmds []tea.Cmd
 
-	// Handle name input step specially
 	if m.step == stepName {
 		switch msg.String() {
 		case "enter":
@@ -226,12 +202,10 @@ func (m wizardModel) Update(msg tea.KeyMsg, root Model) (wizardModel, tea.Cmd) {
 			m = m.adjustOffset()
 		}
 	case " ", "tab":
-		// Toggle for SSH keys multi-select
 		if m.step == stepSSHKeys && m.cursor < len(m.sshkeys) {
 			keyID := m.sshkeys[m.cursor].ID
 			m.selectedKeys = toggleSelection(m.selectedKeys, keyID)
 		}
-		// Toggle for backups
 		if m.step == stepBackups {
 			m.backupsEnabled = !m.backupsEnabled
 		}
@@ -243,7 +217,6 @@ func (m wizardModel) Update(msg tea.KeyMsg, root Model) (wizardModel, tea.Cmd) {
 				m.step++
 				m.loading = true
 				m.cursor = 0
-				// Clear dependent selections
 				m.selectedRegion = nil
 				m.selectedSize = nil
 				m.selectedImage = nil
@@ -258,7 +231,6 @@ func (m wizardModel) Update(msg tea.KeyMsg, root Model) (wizardModel, tea.Cmd) {
 				m.step++
 				m.loading = true
 				m.cursor = 0
-				// Clear dependent selections
 				m.selectedSize = nil
 				m.sizes = nil
 				cmds = append(cmds, root.fetchSizes(m.selectedRegion.ID, m.selectedProvider.Slug))
@@ -288,7 +260,6 @@ func (m wizardModel) Update(msg tea.KeyMsg, root Model) (wizardModel, tea.Cmd) {
 			m.step++
 			m.nameInput.Focus()
 		case stepConfirm:
-			// Create server
 			req := &api.CreateServerRequest{
 				Name:           m.serverName,
 				Provider:       m.selectedProvider.Slug,
@@ -320,7 +291,7 @@ func (m wizardModel) getListLen() int {
 	case stepSSHKeys:
 		return len(m.sshkeys)
 	case stepBackups:
-		return 2 // Yes/No
+		return 2
 	default:
 		return 0
 	}
@@ -329,7 +300,6 @@ func (m wizardModel) getListLen() int {
 func (m wizardModel) View() string {
 	var b strings.Builder
 
-	// Title and step indicator
 	title := titleStyle.Render("NEW SERVER")
 	stepInfo := stepStyle.Render(fmt.Sprintf("Step %d of %d", m.step+1, stepCount))
 	b.WriteString(title + "  " + stepInfo)
@@ -344,7 +314,6 @@ func (m wizardModel) View() string {
 		return b.String()
 	}
 
-	// Render current step
 	switch m.step {
 	case stepProvider:
 		b.WriteString(m.renderListStep("Select Provider:", m.renderProviders()))
@@ -381,8 +350,6 @@ func (m wizardModel) renderListStep(title string, items string) string {
 	return fmt.Sprintf("%s\n\n%s", subtleStyle.Render(title), items)
 }
 
-// renderScrollableList renders a scrollable list with optional scroll indicators.
-// formatItem receives the index and returns the display text for that item.
 func (m wizardModel) renderScrollableList(listLen int, formatItem func(i int) string) string {
 	var b strings.Builder
 	visible := m.visibleLines()
@@ -540,8 +507,6 @@ func (m wizardModel) renderConfirmStep() string {
 
 	return b.String()
 }
-
-// Helper functions
 
 func toggleSelection(slice []int, item int) []int {
 	for i, v := range slice {

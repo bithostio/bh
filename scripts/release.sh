@@ -15,7 +15,6 @@ fi
 
 VERSION="$1"
 
-# Validate version format.
 if ! [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
   echo "Error: version must match v*.*.*  (e.g. v0.1.0)"
   exit 1

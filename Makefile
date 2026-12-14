@@ -1,15 +1,11 @@
 .PHONY: build clean install test modernize all build-all release help
 
-# Binary name
 BINARY_NAME=bh
 
-# Version (can be overridden)
 VERSION?=$(shell git describe --tags --always --dirty 2>/dev/null || echo "dev")
 
-# Build directory
 BUILD_DIR=dist
 
-# Go build flags
 LDFLAGS=-ldflags "-s -w -X main.version=$(VERSION)"
 
 help: ## Show this help message

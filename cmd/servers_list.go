@@ -5,8 +5,8 @@ import (
 	"strconv"
 
 	"github.com/bithostio/bh/internal/api"
-	"github.com/bithostio/bh/internal/config"
 	"github.com/bithostio/bh/internal/cli"
+	"github.com/bithostio/bh/internal/config"
 	"github.com/spf13/cobra"
 )
 
@@ -42,7 +42,6 @@ func runServerList(cmd *cobra.Command, args []string) error {
 	}
 
 	servers := resp.Servers
-	// Filter to active servers by default
 	if !showAllServers {
 		servers = filterActiveServers(servers)
 	}

@@ -6,7 +6,6 @@ import (
 	"github.com/charmbracelet/lipgloss"
 )
 
-// Adaptive colors for light/dark terminal support
 var (
 	primaryColor = lipgloss.AdaptiveColor{Light: "#5A56E0", Dark: "#7571F9"}
 	successColor = lipgloss.AdaptiveColor{Light: "#02BA84", Dark: "#02BF87"}
@@ -16,14 +15,11 @@ var (
 	mutedColor   = lipgloss.AdaptiveColor{Light: "#626262", Dark: "#9B9B9B"}
 )
 
-// Base styles
 var (
-	// Title style for headers
 	titleStyle = lipgloss.NewStyle().
 			Bold(true).
 			Foreground(primaryColor)
 
-	// Status styles
 	activeStyle = lipgloss.NewStyle().
 			Foreground(successColor)
 
@@ -33,23 +29,19 @@ var (
 	failedStyle = lipgloss.NewStyle().
 			Foreground(errorColor)
 
-	// Subtle text
 	subtleStyle = lipgloss.NewStyle().
 			Foreground(subtleColor)
 
 	mutedStyle = lipgloss.NewStyle().
 			Foreground(mutedColor)
 
-	// Selected item style
 	selectedStyle = lipgloss.NewStyle().
 			Foreground(primaryColor).
 			Bold(true)
 
-	// Help bar style
 	helpStyle = lipgloss.NewStyle().
 			Foreground(subtleColor)
 
-	// Modal styles
 	modalStyle = lipgloss.NewStyle().
 			Border(lipgloss.RoundedBorder()).
 			BorderForeground(primaryColor).
@@ -61,7 +53,6 @@ var (
 			Foreground(warningColor).
 			MarginBottom(1)
 
-	// Value styles for detail view
 	labelStyle = lipgloss.NewStyle().
 			Width(14).
 			Foreground(subtleColor)
@@ -69,12 +60,10 @@ var (
 	valueStyle = lipgloss.NewStyle().
 			Bold(true)
 
-	// Wizard step indicator
 	stepStyle = lipgloss.NewStyle().
 			Foreground(mutedColor)
 )
 
-// FormatStatus returns a styled status string
 func FormatStatus(status string, pending, power bool) string {
 	if pending {
 		return pendingStyle.Render("pending")
@@ -92,12 +81,10 @@ func FormatStatus(status string, pending, power bool) string {
 	}
 }
 
-// FormatMoney formats a price
 func FormatMoney(amount float64) string {
 	return fmt.Sprintf("$%.2f", amount)
 }
 
-// FormatEnabled returns styled enabled/disabled
 func FormatEnabled(enabled bool) string {
 	if enabled {
 		return activeStyle.Render("Enabled")

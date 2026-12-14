@@ -6,17 +6,12 @@ import (
 	"time"
 )
 
-// defaultRetryAfter is the API's rate limit window, used when a 429 response
-// does not say how long to wait
 const defaultRetryAfter = time.Minute
 
-// APIError represents an error returned by the API
 type APIError struct {
 	StatusCode int
 	Errors     []string
 
-	// RetryAfter is how long to wait before sending a rate-limited (429)
-	// request again
 	RetryAfter time.Duration
 }
 
@@ -46,14 +41,11 @@ func (e *APIError) Error() string {
 	}
 }
 
-// IsAuthError reports whether the error is an API authentication (401) error.
 func IsAuthError(err error) bool {
 	var apiErr *APIError
 	return errors.As(err, &apiErr) && apiErr.StatusCode == 401
 }
 
-// RetryAfter reports how long to wait before sending a request again when the
-// error is an API rate limit (429) error.
 func RetryAfter(err error) (time.Duration, bool) {
 	var apiErr *APIError
 	if errors.As(err, &apiErr) && apiErr.StatusCode == 429 {
@@ -62,7 +54,6 @@ func RetryAfter(err error) (time.Duration, bool) {
 	return 0, false
 }
 
-// FormatWait formats a rate limit delay for humans, e.g. "1 second" or "60 seconds".
 func FormatWait(d time.Duration) string {
 	seconds := int((d + time.Second - 1) / time.Second)
 	if seconds == 1 {

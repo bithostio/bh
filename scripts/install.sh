@@ -5,7 +5,6 @@ REPO="bithostio/bh"
 INSTALL_DIR="${HOME}/.local/bin"
 BINARY_NAME="bh"
 
-# Keep redirected output and terminals without color support readable.
 BOLD='' RESET='' ACCENT='' GREEN='' MUTED='' RED=''
 if [ -t 1 ] && [ "${TERM:-dumb}" != "dumb" ] && [ -z "${NO_COLOR+x}" ]; then
   BOLD=$'\033[1m'
@@ -34,7 +33,6 @@ printf '  %sCreate and manage your cloud servers.%s\n\n' "$MUTED" "$RESET"
 
 command -v curl >/dev/null 2>&1 || fail 'curl is required. Install it and run this script again.'
 
-# Detect OS.
 OS="$(uname -s)"
 case "$OS" in
   Darwin)  OS="darwin" ;;
@@ -43,7 +41,6 @@ case "$OS" in
   *) fail "Unsupported OS: $OS" ;;
 esac
 
-# Detect architecture.
 ARCH="$(uname -m)"
 case "$ARCH" in
   x86_64|amd64)  ARCH="amd64" ;;
@@ -51,7 +48,6 @@ case "$ARCH" in
   *) fail "Unsupported architecture: $ARCH" ;;
 esac
 
-# Windows gets an .exe suffix.
 SUFFIX=""
 if [ "$OS" = "windows" ]; then
   SUFFIX=".exe"
@@ -59,7 +55,6 @@ fi
 
 ASSET="${BINARY_NAME}-${OS}-${ARCH}${SUFFIX}"
 
-# Fetch latest release tag from GitHub API.
 printf '  %s[1/3]%s Finding the latest release...\n' "$ACCENT" "$RESET"
 TAG="$(curl -fsSL "https://api.github.com/repos/${REPO}/releases/latest" | grep '"tag_name"' | cut -d '"' -f 4)" \
   || fail 'Could not fetch the latest release. Check your connection and try again.'

@@ -79,7 +79,6 @@ func (m modalModel) View(background string, width, height int) string {
 
 	modal := modalStyle.Render(content.String())
 
-	// Calculate position to center the modal
 	modalWidth := lipgloss.Width(modal)
 	modalHeight := lipgloss.Height(modal)
 
@@ -89,7 +88,6 @@ func (m modalModel) View(background string, width, height int) string {
 	return placeOverlay(x, y, modal, background, width, height)
 }
 
-// openBrowser opens the specified URL in the default browser
 func openBrowser(url string) error {
 	var cmd *exec.Cmd
 
@@ -98,24 +96,21 @@ func openBrowser(url string) error {
 		cmd = exec.Command("open", url)
 	case "windows":
 		cmd = exec.Command("rundll32", "url.dll,FileProtocolHandler", url)
-	default: // linux, freebsd, etc.
+	default:
 		cmd = exec.Command("xdg-open", url)
 	}
 
 	return cmd.Start()
 }
 
-// placeOverlay places a modal overlay on top of the background
 func placeOverlay(x, y int, overlay, background string, width, height int) string {
 	bgLines := strings.Split(background, "\n")
 	overlayLines := strings.Split(overlay, "\n")
 
-	// Ensure we have enough lines
 	for len(bgLines) < height {
 		bgLines = append(bgLines, "")
 	}
 
-	// Overlay each line
 	for i, overlayLine := range overlayLines {
 		bgY := y + i
 		if bgY >= 0 && bgY < len(bgLines) {
@@ -126,11 +121,9 @@ func placeOverlay(x, y int, overlay, background string, width, height int) strin
 	return strings.Join(bgLines, "\n")
 }
 
-// insertAt inserts overlay text into a background line at position x
 func insertAt(bgLine string, x int, overlay string, _ int) string {
 	bgRunes := []rune(bgLine)
 
-	// Pad background line to reach x position
 	for len(bgRunes) < x {
 		bgRunes = append(bgRunes, ' ')
 	}
@@ -138,7 +131,6 @@ func insertAt(bgLine string, x int, overlay string, _ int) string {
 	overlayRunes := []rune(overlay)
 	overlayWidth := lipgloss.Width(overlay)
 
-	// Build: background prefix + overlay + background suffix
 	result := append(bgRunes[:x], overlayRunes...)
 
 	afterX := x + overlayWidth

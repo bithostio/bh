@@ -13,7 +13,6 @@ type Config struct {
 	BaseURL string `json:"api_base_url"`
 }
 
-// DefaultConfigPath returns the default path for the config file
 func DefaultConfigPath() (string, error) {
 	home, err := os.UserHomeDir()
 	if err != nil {
@@ -28,9 +27,7 @@ func New() *Config {
 	}
 }
 
-// Load reads the configuration from file or environment variables
 func Load() (*Config, error) {
-	// Check environment variable first
 	if apiKey := os.Getenv("BH_API_KEY"); apiKey != "" {
 		return &Config{
 			APIKey:  apiKey,
@@ -38,7 +35,6 @@ func Load() (*Config, error) {
 		}, nil
 	}
 
-	// Load from config file
 	configPath, err := DefaultConfigPath()
 	if err != nil {
 		return nil, err
@@ -66,7 +62,6 @@ func Load() (*Config, error) {
 	return &cfg, nil
 }
 
-// Save writes the configuration to the config file
 func Save(cfg *Config) error {
 	configPath, err := DefaultConfigPath()
 	if err != nil {
@@ -82,7 +77,6 @@ func Save(cfg *Config) error {
 		return err
 	}
 
-	// Write with secure permissions (owner read/write only)
 	return os.WriteFile(configPath, data, 0600)
 }
 
@@ -93,7 +87,6 @@ func getBaseURL() string {
 	return "https://dashboard.bithost.io/api/v1/"
 }
 
-// ensureTrailingSlash ensures the URL ends with a trailing slash
 func ensureTrailingSlash(url string) string {
 	if !strings.HasSuffix(url, "/") {
 		return url + "/"

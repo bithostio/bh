@@ -8,11 +8,11 @@ import (
 )
 
 type authModel struct {
-	input    textinput.Model
-	err      string
-	loading  bool
-	width    int
-	height   int
+	input   textinput.Model
+	err     string
+	loading bool
+	width   int
+	height  int
 }
 
 func newAuthModel() authModel {
@@ -76,7 +76,6 @@ func (m authModel) Value() string {
 func (m authModel) View() string {
 	var b strings.Builder
 
-	// Title
 	b.WriteString(titleStyle.Render("Welcome to Bithost"))
 	b.WriteString("\n")
 	b.WriteString(subtleStyle.Render(strings.Repeat("─", 60)))
@@ -86,27 +85,23 @@ func (m authModel) View() string {
 	b.WriteString(subtleStyle.Render("Get your key at: https://dashboard.bithost.io/api/keys"))
 	b.WriteString("\n\n")
 
-	// Input
 	b.WriteString(labelStyle.Render("API Key:"))
 	b.WriteString("\n")
 	b.WriteString(m.input.View())
 	b.WriteString("\n")
 
-	// Error
 	if m.err != "" {
 		b.WriteString("\n")
 		b.WriteString(failedStyle.Render("Error: " + m.err))
 		b.WriteString("\n")
 	}
 
-	// Loading
 	if m.loading {
 		b.WriteString("\n")
 		b.WriteString(pendingStyle.Render("Authenticating..."))
 		b.WriteString("\n")
 	}
 
-	// Help
 	b.WriteString("\n\n")
 	b.WriteString(helpStyle.Render("enter: submit • ctrl+c: quit"))
 

@@ -21,14 +21,12 @@ func newServerDetailModel(server api.Server) serverDetailModel {
 func (m serverDetailModel) View() string {
 	var b strings.Builder
 
-	// Title
 	title := titleStyle.Render(fmt.Sprintf("SERVER: %s", m.server.Name))
 	b.WriteString(title)
 	b.WriteString("\n")
 	b.WriteString(subtleStyle.Render(strings.Repeat("─", 60)))
 	b.WriteString("\n\n")
 
-	// Server details
 	b.WriteString(m.renderField("Status", FormatStatus(m.server.Status, m.server.Pending, m.server.Power)))
 	b.WriteString(m.renderField("IP Address", formatIP(m.server.IPAddress)))
 	b.WriteString(m.renderField("Private IP", formatIP(m.server.PrivateIPAddress)))
@@ -42,13 +40,11 @@ func (m serverDetailModel) View() string {
 		b.WriteString(m.renderField("Message", m.server.Message))
 	}
 
-	// SSH command
 	if m.server.IPAddress != "" {
 		b.WriteString("\n")
 		b.WriteString(m.renderField("SSH", m.sshCommand()))
 	}
 
-	// Help
 	b.WriteString("\n\n")
 	b.WriteString(DetailHelp())
 

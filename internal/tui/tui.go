@@ -12,7 +12,6 @@ import (
 
 var Version string
 
-// View represents the current screen
 type view int
 
 const (
@@ -23,16 +22,13 @@ const (
 	viewSSHKeys
 )
 
-// Model is the root TUI model
 type Model struct {
 	cfg    *config.Config
 	client *api.Client
 	user   *api.User
 
-	// Current view
 	view view
 
-	// Sub-models
 	auth      authModel
 	dashboard dashboardModel
 	detail    serverDetailModel
@@ -40,11 +36,9 @@ type Model struct {
 	sshkeys   sshkeysModel
 	modal     modalModel
 
-	// Terminal dimensions
 	width  int
 	height int
 
-	// State
 	err       error
 	status    string
 	statusAt  time.Time
@@ -52,11 +46,8 @@ type Model struct {
 	quitting  bool
 	needsAuth bool
 
-	// throttledUntil pauses auto-refresh after the API rate limits us
 	throttledUntil time.Time
 }
-
-// Message types
 
 type errMsg struct{ err error }
 
@@ -79,7 +70,6 @@ type authSuccessMsg struct {
 }
 type clearStatusMsg struct{}
 
-// Run starts the TUI application
 func Run() error {
 	m := Model{
 		view:      viewAuth,
@@ -90,7 +80,6 @@ func Run() error {
 		needsAuth: true,
 	}
 
-	// Try to load existing config
 	cfg, err := config.Load()
 	if err == nil && cfg.APIKey != "" {
 		m.cfg = cfg
@@ -104,7 +93,6 @@ func Run() error {
 	return err
 }
 
-// Init initializes the model
 func (m Model) Init() tea.Cmd {
 	if m.needsAuth {
 		return textinput.Blink
@@ -116,19 +104,16 @@ func (m Model) Init() tea.Cmd {
 	)
 }
 
-// Update handles messages
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	var cmds []tea.Cmd
 
 	switch msg := msg.(type) {
 	case tea.KeyMsg:
-		// Global quit
 		if msg.String() == "ctrl+c" {
 			m.quitting = true
 			return m, tea.Quit
 		}
 
-		// Handle modal first if active
 		if m.modal.active {
 			var cmd tea.Cmd
 			m.modal, cmd = m.modal.Update(msg)
@@ -145,7 +130,6 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				}
 				m.modal = modalModel{}
 			} else if !m.modal.active {
-				// Modal was cancelled
 				m.modal = modalModel{}
 			}
 			if cmd != nil {
@@ -154,13 +138,11 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, tea.Batch(cmds...)
 		}
 
-		// View-specific key handling
 		switch m.view {
 		case viewAuth:
 			var cmd tea.Cmd
 			m.auth, cmd = m.auth.Update(msg)
 			if m.auth.loading {
-				// User pressed enter with valid input
 				cmds = append(cmds, authenticate(m.auth.Value()))
 			}
 			if cmd != nil {
@@ -168,7 +150,6 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 
 		case viewDashboard:
-			// Clear any existing error when user interacts
 			if m.err != nil {
 				m.err = nil
 			}
@@ -238,7 +219,6 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.wizard, cmd = m.wizard.Update(msg, m)
 				cmds = append(cmds, cmd)
 
-				// Check if wizard completed
 				if m.wizard.completed {
 					m.status = "Creating server..."
 				}
@@ -265,7 +245,6 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 						cmds = append(cmds, m.createSSHKey(label, key))
 					}
 				}
-				// Also pass to sshkeys for step navigation
 				var cmd tea.Cmd
 				m.sshkeys, cmd = m.sshkeys.Update(msg)
 				cmds = append(cmds, cmd)
@@ -285,13 +264,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.sshkeys = m.sshkeys.SetSize(msg.Width, msg.Height)
 
 	case tickMsg:
-		// Clear old status messages
 		if m.status != "" && time.Since(m.statusAt) > 3*time.Second {
 			m.status = ""
 		}
 
-		// Auto-refresh dashboard data when on dashboard view, unless the API
-		// asked us to back off
 		throttled := time.Now().Before(m.throttledUntil)
 		if m.view == viewDashboard && !m.modal.active && !m.needsAuth && !throttled {
 			cmds = append(cmds, m.fetchServers(), m.fetchUser())
@@ -299,15 +275,13 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		cmds = append(cmds, tickCmd())
 
 	case clearStatusMsg:
-		// Will be cleared on next tick if older than 3s
-		// This just triggers a refresh
 
 	case authSuccessMsg:
 		m.needsAuth = false
 		m.view = viewDashboard
 		m.cfg = msg.cfg
 		m.client = msg.client
-		m.auth = authModel{} // Clear auth model
+		m.auth = authModel{}
 		cmds = append(cmds, m.fetchUser(), m.fetchServers(), tickCmd())
 
 	case userMsg:
@@ -363,12 +337,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.deleting = false
 		m.status = ""
 
-		// Stop auto-refresh until the rate limit window resets
 		if wait, ok := api.RetryAfter(msg.err); ok {
 			m.throttledUntil = time.Now().Add(wait)
 		}
 
-		// Redirect to auth view on 401 from any screen
 		if api.IsAuthError(msg.err) && m.view != viewAuth {
 			m.needsAuth = true
 			m.view = viewAuth
@@ -379,8 +351,6 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, textinput.Blink
 		}
 
-		// Handle auth errors — ignore stale 401s from previous requests
-		// while the user is actively authenticating with a new key
 		if m.view == viewAuth {
 			if api.IsAuthError(msg.err) && m.auth.loading {
 				return m, nil
@@ -389,12 +359,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.auth = m.auth.SetLoading(false)
 		}
 
-		// Handle SSH key errors
 		if m.view == viewSSHKeys && m.sshkeys.adding {
 			m.sshkeys = m.sshkeys.SetAddError(msg.err.Error())
 		}
 
-		// Handle wizard errors
 		if m.view == viewWizard {
 			m.wizard = m.wizard.SetLoading(false)
 		}
@@ -403,7 +371,6 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, tea.Batch(cmds...)
 }
 
-// View renders the UI
 func (m Model) View() string {
 	if m.quitting {
 		return ""
@@ -415,7 +382,6 @@ func (m Model) View() string {
 		content = m.auth.View()
 	case viewDashboard:
 		content = m.dashboard.View()
-		// Add status/error bar
 		content += m.renderStatusBar()
 	case viewServerDetail:
 		content = m.detail.View()
@@ -428,7 +394,6 @@ func (m Model) View() string {
 		content += m.renderStatusBar()
 	}
 
-	// Overlay modal if active
 	if m.modal.active {
 		content = m.modal.View(content, m.width, m.height)
 	}
@@ -449,8 +414,6 @@ func (m Model) renderStatusBar() string {
 	return ""
 }
 
-// Commands
-
 func tickCmd() tea.Cmd {
 	return tea.Tick(10*time.Second, func(t time.Time) tea.Msg {
 		return tickMsg(t)
@@ -465,18 +428,15 @@ func clearStatusCmd() tea.Cmd {
 
 func authenticate(apiKey string) tea.Cmd {
 	return func() tea.Msg {
-		// Create config
 		cfg := config.New()
 		cfg.APIKey = apiKey
 
-		// Test the API key by fetching user
 		client := api.NewClient(cfg.BaseURL, cfg.APIKey)
 		_, err := client.GetUser()
 		if err != nil {
 			return errMsg{err}
 		}
 
-		// Save config
 		if err := config.Save(cfg); err != nil {
 			return errMsg{err}
 		}

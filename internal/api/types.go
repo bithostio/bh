@@ -6,31 +6,26 @@ import (
 	"strings"
 )
 
-// ErrorDetail represents a single error object returned by the API
 type ErrorDetail struct {
 	Code    string `json:"code"`
 	Message string `json:"message"`
 	Field   string `json:"field,omitempty"`
 }
 
-// ErrorResponse represents the error response from the API
 type ErrorResponse struct {
 	Errors []ErrorDetail `json:"errors"`
 }
 
-// Pagination represents pagination metadata
 type Pagination struct {
 	Page            int  `json:"page"`
 	HasPreviousPage bool `json:"has_previous_page"`
 	HasNextPage     bool `json:"has_next_page"`
 }
 
-// Meta represents response metadata
 type Meta struct {
 	Pagination Pagination `json:"pagination"`
 }
 
-// User represents the user information
 type User struct {
 	FullName    string  `json:"full_name"`
 	Email       string  `json:"email"`
@@ -38,12 +33,10 @@ type User struct {
 	ServerLimit int     `json:"server_limit"`
 }
 
-// UserResponse represents the user information response
 type UserResponse struct {
 	User User `json:"user"`
 }
 
-// Server represents a server resource
 type Server struct {
 	ID                 int     `json:"id"`
 	Name               string  `json:"name"`
@@ -60,14 +53,12 @@ type Server struct {
 	Provider           string  `json:"provider"`
 }
 
-// Provider represents a cloud provider
 type Provider struct {
 	ID   int    `json:"id"`
 	Name string `json:"name"`
 	Slug string `json:"slug"`
 }
 
-// Region represents a geographic region
 type Region struct {
 	ID                 int      `json:"id"`
 	Name               string   `json:"name"`
@@ -77,7 +68,6 @@ type Region struct {
 	AvailableSizeSlugs []string `json:"available_size_slugs"`
 }
 
-// Size represents a server size/plan
 type Size struct {
 	ID           int     `json:"id"`
 	Name         string  `json:"name"`
@@ -92,24 +82,20 @@ type Size struct {
 	Kind         string  `json:"kind"`
 }
 
-// Image represents an OS image
 type Image struct {
-	ID           int         `json:"id"`
-	Name         string      `json:"name"`
-	Distribution string      `json:"distribution"`
-	Windows      bool        `json:"windows"`
-	Architecture string      `json:"architecture"`
+	ID           int    `json:"id"`
+	Name         string `json:"name"`
+	Distribution string `json:"distribution"`
+	Windows      bool   `json:"windows"`
+	Architecture string `json:"architecture"`
 }
 
-// SSHKey represents an SSH public key
 type SSHKey struct {
 	ID    int    `json:"id"`
 	Key   string `json:"key"`
 	Label string `json:"label"`
 }
 
-// Fingerprint returns the SHA256 fingerprint of the key, as shown by
-// ssh-keygen -l, or an empty string if the key can't be parsed.
 func (k SSHKey) Fingerprint() string {
 	fields := strings.Fields(k.Key)
 	if len(fields) < 2 {
@@ -123,7 +109,6 @@ func (k SSHKey) Fingerprint() string {
 	return "SHA256:" + base64.RawStdEncoding.EncodeToString(sum[:])
 }
 
-// CreateServerRequest represents the request to create a server
 type CreateServerRequest struct {
 	Name           string `json:"name"`
 	SizeID         int    `json:"size_id"`
@@ -135,13 +120,11 @@ type CreateServerRequest struct {
 	Terms          bool   `json:"terms"`
 }
 
-// CreateSSHKeyRequest represents the request to create an SSH key
 type CreateSSHKeyRequest struct {
 	Label string `json:"label"`
 	Key   string `json:"key"`
 }
 
-// Response wrappers for API responses
 type ServersResponse struct {
 	Servers []Server `json:"servers"`
 	Meta    *Meta    `json:"meta,omitempty"`

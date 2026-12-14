@@ -16,9 +16,8 @@ type sshkeysModel struct {
 	height  int
 	loading bool
 
-	// Add key form
 	adding     bool
-	addStep    int // 0 = label, 1 = key/path
+	addStep    int
 	labelInput textinput.Model
 	keyInput   textinput.Model
 	addError   string
@@ -117,7 +116,6 @@ func (m sshkeysModel) updateAddForm(msg tea.KeyMsg) (sshkeysModel, tea.Cmd) {
 			m.keyInput.Focus()
 			return m, nil
 		case addStepKey:
-			// Will be handled by tui.go to call the API
 			return m, nil
 		}
 	default:
@@ -132,8 +130,6 @@ func (m sshkeysModel) updateAddForm(msg tea.KeyMsg) (sshkeysModel, tea.Cmd) {
 	return m, nil
 }
 
-// GetKeyToAdd returns the label and key content for adding
-// Returns empty strings if not ready
 func (m sshkeysModel) GetKeyToAdd() (label, key string, ok bool) {
 	if !m.adding || m.addStep != addStepKey {
 		return "", "", false
@@ -146,23 +142,19 @@ func (m sshkeysModel) GetKeyToAdd() (label, key string, ok bool) {
 		return "", "", false
 	}
 
-	// Check if it's a file path
 	if strings.HasPrefix(keyOrPath, "~") || strings.HasPrefix(keyOrPath, "/") || strings.HasPrefix(keyOrPath, ".") {
-		// Expand ~ to home directory
 		if strings.HasPrefix(keyOrPath, "~/") {
 			home, err := os.UserHomeDir()
 			if err == nil {
 				keyOrPath = strings.Replace(keyOrPath, "~", home, 1)
 			}
 		}
-		// Try to read file
 		data, err := os.ReadFile(keyOrPath)
 		if err != nil {
 			return "", "", false
 		}
 		key = strings.TrimSpace(string(data))
 	} else {
-		// Assume it's the key content
 		key = keyOrPath
 	}
 
@@ -177,14 +169,12 @@ func (m sshkeysModel) SetAddError(err string) sshkeysModel {
 func (m sshkeysModel) View() string {
 	var b strings.Builder
 
-	// Title
 	title := titleStyle.Render("SSH KEYS")
 	b.WriteString(title)
 	b.WriteString("\n")
 	b.WriteString(subtleStyle.Render(strings.Repeat("─", 60)))
 	b.WriteString("\n\n")
 
-	// Show add form if adding
 	if m.adding {
 		b.WriteString(m.renderAddForm())
 		return b.String()
@@ -234,7 +224,6 @@ func (m sshkeysModel) renderAddForm() string {
 	b.WriteString(subtleStyle.Render(strings.Repeat("─", 40)))
 	b.WriteString("\n\n")
 
-	// Label input
 	labelLabel := "Label:"
 	if m.addStep == addStepLabel {
 		labelLabel = selectedStyle.Render("> ") + labelLabel
@@ -250,7 +239,6 @@ func (m sshkeysModel) renderAddForm() string {
 	}
 	b.WriteString("\n\n")
 
-	// Key input (only show if past label step)
 	if m.addStep >= addStepKey {
 		b.WriteString(selectedStyle.Render("> ") + "Public Key (file path or paste):")
 		b.WriteString("\n  ")
@@ -258,7 +246,6 @@ func (m sshkeysModel) renderAddForm() string {
 		b.WriteString("\n")
 	}
 
-	// Error message
 	if m.addError != "" {
 		b.WriteString("\n")
 		b.WriteString(failedStyle.Render("Error: " + m.addError))

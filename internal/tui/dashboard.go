@@ -25,7 +25,6 @@ func newDashboardModel() dashboardModel {
 }
 
 func (m dashboardModel) SetServers(servers []api.Server) dashboardModel {
-	// Filter to only active/pending servers
 	m.servers = filterActiveServers(servers)
 	m.loading = false
 	if m.cursor >= len(m.servers) && len(m.servers) > 0 {
@@ -79,18 +78,14 @@ func (m dashboardModel) Update(msg tea.KeyMsg) (dashboardModel, tea.Cmd) {
 func (m dashboardModel) View() string {
 	var b strings.Builder
 
-	// Header
 	b.WriteString(m.renderHeader())
 	b.WriteString("\n")
 
-	// Menu bar
 	b.WriteString(m.renderMenuBar())
 	b.WriteString("\n\n")
 
-	// Server list
 	b.WriteString(m.renderServerList())
 
-	// Help
 	b.WriteString("\n\n")
 	b.WriteString(DashboardHelp())
 
@@ -111,7 +106,6 @@ func (m dashboardModel) renderHeader() string {
 		}
 	}
 
-	// Calculate spacing (ensure at least 1 space, never negative)
 	leftWidth := lipgloss.Width(title)
 	rightWidth := lipgloss.Width(right)
 	spacing := max(m.width-leftWidth-rightWidth-4, 1)
@@ -145,7 +139,6 @@ func (m dashboardModel) renderServerList() string {
 	b.WriteString(sectionTitle)
 	b.WriteString("\n")
 
-	// Column headers
 	header := fmt.Sprintf("  %-18s  %-16s  %-20s  %8s  %s",
 		"NAME", "IP", "STATUS", "COST", "PROVIDER")
 	b.WriteString(subtleStyle.Render(header))
@@ -173,7 +166,6 @@ func (m dashboardModel) renderServerList() string {
 }
 
 func (m dashboardModel) renderServerLine(server api.Server, selected bool) string {
-	// Format each column
 	name := truncate(server.Name, 18)
 	ip := server.IPAddress
 	if ip == "" {
@@ -184,7 +176,6 @@ func (m dashboardModel) renderServerLine(server api.Server, selected bool) strin
 	cost := FormatMoney(server.CostSoFar)
 	provider := server.Provider
 
-	// Build line
 	var prefix string
 	if selected {
 		prefix = selectedStyle.Render("> ")
@@ -194,7 +185,6 @@ func (m dashboardModel) renderServerLine(server api.Server, selected bool) strin
 		name = padRight(name, 18)
 	}
 
-	// Pad status for alignment (account for ANSI codes)
 	statusPadded := padRight(status, 20)
 
 	line := fmt.Sprintf("%s%s  %s  %s  %s  %s",
@@ -202,8 +192,6 @@ func (m dashboardModel) renderServerLine(server api.Server, selected bool) strin
 
 	return line
 }
-
-// Helper functions
 
 func truncate(s string, maxLen int) string {
 	if len(s) <= maxLen {
@@ -213,7 +201,6 @@ func truncate(s string, maxLen int) string {
 }
 
 func padRight(s string, width int) string {
-	// Account for ANSI escape codes
 	visibleLen := lipgloss.Width(s)
 	if visibleLen >= width {
 		return s

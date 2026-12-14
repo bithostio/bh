@@ -21,8 +21,6 @@ Run 'bh manage' for interactive mode, or 'bh auth' to get started.`,
 	SilenceUsage:  true,
 }
 
-// newClient builds an API client that waits out Bithost's rate limits and
-// sends throttled requests again, so scripts finish instead of failing
 func newClient(cfg *config.Config) *api.Client {
 	client := api.NewClient(cfg.BaseURL, cfg.APIKey)
 	client.RateLimited = func(wait time.Duration) bool {
