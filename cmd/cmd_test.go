@@ -89,10 +89,13 @@ func TestProvidersCommand(t *testing.T) {
 		}
 		defer func() { api.HTTPTransport = nil }()
 
-		output, err := executeCommand("providers")
+		var output string
+		var err error
+		notice := captureStderr(func() { output, err = executeCommand("providers") })
 		assert.Nil(t, err)
 		assert.Equal(t, 2, attempts)
 		assert.True(t, strings.Contains(output, "hetzner"))
+		assert.True(t, strings.Contains(notice, "Rate limited by Bithost. Retrying in 0 seconds..."))
 	})
 
 	t.Run("handles empty response", func(t *testing.T) {
@@ -1014,15 +1017,23 @@ func jsonResponse(statusCode int, body any) *http.Response {
 }
 
 func captureOutput(fn func()) string {
+	return capture(&os.Stdout, fn)
+}
+
+func captureStderr(fn func()) string {
+	return capture(&os.Stderr, fn)
+}
+
+func capture(file **os.File, fn func()) string {
 	r, w, err := os.Pipe()
 	if err != nil {
 		panic("failed to create pipe: " + err.Error())
 	}
 
-	old := os.Stdout
-	defer func() { os.Stdout = old }()
+	old := *file
+	defer func() { *file = old }()
 
-	os.Stdout = w
+	*file = w
 	fn()
 
 	if err := w.Close(); err != nil {
